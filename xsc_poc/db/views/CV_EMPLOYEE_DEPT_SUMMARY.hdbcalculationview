@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Calculation:scenario xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+  xmlns:Calculation="http://www.sap.com/ndb/BiModelCalculation.ecore"
+  schemaVersion="3.0"
+  id="CV_EMPLOYEE_DEPT_SUMMARY"
+  applyPrivilegeType="ANALYTIC_PRIVILEGE"
+  checkAnalyticPrivileges="true"
+  defaultClient="$$client$$"
+  defaultLanguage="$$language$$"
+  hierarchiesSQLEnabled="false"
+  translationRelevant="true"
+  visibility="internal"
+  calculationScenarioType="SCRIPT_BASED"
+  dataCategory="DEFAULT"
+  enforceSqlExecution="false"
+  executionSemantic="UNDEFINED"
+  scriptParametersCaseSensitive="true">
+  <descriptions defaultDescription="Employee Department Summary View"/>
+  <localVariables/>
+  <variableMappings/>
+  <informationModelLayout relativeWidthScenario="27"/>
+  <nodes>
+    <ScriptNode id="Script_Node">
+      <descriptions defaultDescription="Employee Department Join"/>
+      <viewAttributes>
+        <viewAttribute id="DEPARTMENT_ID"/>
+        <viewAttribute id="DEPARTMENT_NAME"/>
+        <viewAttribute id="MANAGER_ID"/>
+        <viewAttribute id="LOCATION"/>
+        <viewAttribute id="EMPLOYEE_COUNT"/>
+        <viewAttribute id="AVG_SALARY"/>
+        <viewAttribute id="TOTAL_SALARY"/>
+        <viewAttribute id="ACTIVE_EMPLOYEES"/>
+      </viewAttributes>
+      <calculatedViewAttributes/>
+      <localVariable>#DEPARTMENT_ID</localVariable>
+      <script>
+/* CV_EMPLOYEE_DEPT_SUMMARY: Aggregated employee data by department */
+BEGIN
+  IF :DEPARTMENT_ID IS NULL OR :DEPARTMENT_ID = '' THEN
+    var_out =
+      SELECT
+        D.DEPARTMENT_ID,
+        D.DEPARTMENT_NAME,
+        D.MANAGER_ID,
+        D.LOCATION,
+        COUNT(E.EMPLOYEE_ID)                         AS EMPLOYEE_COUNT,
+        AVG(E.SALARY)                                AS AVG_SALARY,
+        SUM(E.SALARY)                                AS TOTAL_SALARY,
+        SUM(CASE WHEN E.STATUS = 'ACTIVE' THEN 1 ELSE 0 END) AS ACTIVE_EMPLOYEES
+      FROM "POC_SCHEMA"."poc.db.tables::DEPARTMENTS" D
+      LEFT JOIN "POC_SCHEMA"."poc.db.tables::EMPLOYEES" E
+        ON D.DEPARTMENT_ID = E.DEPARTMENT_ID
+      WHERE D.STATUS = 'ACTIVE'
+      GROUP BY D.DEPARTMENT_ID, D.DEPARTMENT_NAME, D.MANAGER_ID, D.LOCATION;
+  ELSE
+    var_out =
+      SELECT
+        D.DEPARTMENT_ID,
+        D.DEPARTMENT_NAME,
+        D.MANAGER_ID,
+        D.LOCATION,
+        COUNT(E.EMPLOYEE_ID)                         AS EMPLOYEE_COUNT,
+        AVG(E.SALARY)                                AS AVG_SALARY,
+        SUM(E.SALARY)                                AS TOTAL_SALARY,
+        SUM(CASE WHEN E.STATUS = 'ACTIVE' THEN 1 ELSE 0 END) AS ACTIVE_EMPLOYEES
+      FROM "POC_SCHEMA"."poc.db.tables::DEPARTMENTS" D
+      LEFT JOIN "POC_SCHEMA"."poc.db.tables::EMPLOYEES" E
+        ON D.DEPARTMENT_ID = E.DEPARTMENT_ID
+      WHERE D.STATUS = 'ACTIVE'
+        AND D.DEPARTMENT_ID = :DEPARTMENT_ID
+      GROUP BY D.DEPARTMENT_ID, D.DEPARTMENT_NAME, D.MANAGER_ID, D.LOCATION;
+  END IF;
+END
+      </script>
+    </ScriptNode>
+  </nodes>
+  <edges/>
+</Calculation:scenario>

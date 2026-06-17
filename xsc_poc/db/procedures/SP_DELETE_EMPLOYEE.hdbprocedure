@@ -1,0 +1,63 @@
+PROCEDURE "POC_SCHEMA"."poc.db.procedures::SP_DELETE_EMPLOYEE"(
+    IN  IV_EMPLOYEE_ID NVARCHAR(10),
+    IN  IV_USER        NVARCHAR(50),
+    OUT OV_RETURN_CODE INTEGER,
+    OUT OV_MESSAGE     NVARCHAR(200)
+)
+LANGUAGE SQLSCRIPT
+SQL SECURITY INVOKER
+DEFAULT SCHEMA "POC_SCHEMA"
+AS
+BEGIN
+    DECLARE lv_exists   INTEGER := 0;
+    DECLARE lv_old_vals NCLOB;
+    DECLARE lv_audit_id BIGINT;
+
+    IF IV_EMPLOYEE_ID IS NULL OR IV_EMPLOYEE_ID = '' THEN
+        OV_RETURN_CODE := -1;
+        OV_MESSAGE     := 'EMPLOYEE_ID cannot be null or empty';
+        RETURN;
+    END IF;
+
+    SELECT COUNT(1) INTO lv_exists
+    FROM "poc.db.tables::EMPLOYEES"
+    WHERE EMPLOYEE_ID = IV_EMPLOYEE_ID AND STATUS != 'DELETED';
+
+    IF lv_exists = 0 THEN
+        OV_RETURN_CODE := -2;
+        OV_MESSAGE     := 'Employee ' || IV_EMPLOYEE_ID || ' not found or already deleted';
+        RETURN;
+    END IF;
+
+    SELECT '{"STATUS":"' || STATUS || '","MODIFIED_BY":"' || IFNULL(MODIFIED_BY,'') || '"}'
+    INTO lv_old_vals
+    FROM "poc.db.tables::EMPLOYEES"
+    WHERE EMPLOYEE_ID = IV_EMPLOYEE_ID;
+
+    UPDATE "poc.db.tables::EMPLOYEES"
+    SET
+        STATUS      = 'DELETED',
+        MODIFIED_BY = IV_USER,
+        MODIFIED_AT = CURRENT_TIMESTAMP
+    WHERE EMPLOYEE_ID = IV_EMPLOYEE_ID;
+
+    SELECT "poc.db.sequences::AUDIT_SEQ".NEXTVAL INTO lv_audit_id FROM DUMMY;
+
+    INSERT INTO "poc.db.tables::AUDIT_LOG" (
+        AUDIT_ID, TABLE_NAME, OPERATION,
+        RECORD_KEY, OLD_VALUES, NEW_VALUES,
+        CHANGED_BY, CHANGED_AT
+    ) VALUES (
+        lv_audit_id,
+        'EMPLOYEES',
+        'DELETE',
+        IV_EMPLOYEE_ID,
+        lv_old_vals,
+        '{"STATUS":"DELETED"}',
+        IV_USER,
+        CURRENT_TIMESTAMP
+    );
+
+    OV_RETURN_CODE := 0;
+    OV_MESSAGE     := 'Employee ' || IV_EMPLOYEE_ID || ' deleted successfully';
+END;

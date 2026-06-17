@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>POC – Employee Management (SAP NEO / XSC)</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: "72", Arial, sans-serif; background: #f5f6f7; color: #32363a; }
+    header { background: #0a6ed1; color: #fff; padding: 12px 24px; display:flex; align-items:center; gap:12px; }
+    header h1 { font-size: 1.1rem; font-weight: 600; }
+    .badge { background: #ffffff33; border-radius: 4px; padding: 2px 8px; font-size: .75rem; }
+    .container { max-width: 1100px; margin: 24px auto; padding: 0 16px; }
+    .toolbar { display:flex; gap:10px; margin-bottom:16px; flex-wrap:wrap; }
+    .toolbar input { flex:1; min-width:200px; padding:8px 12px; border:1px solid #c9cdd4; border-radius:4px; font-size:.9rem; }
+    button { padding:8px 16px; border:none; border-radius:4px; cursor:pointer; font-size:.875rem; font-weight:600; }
+    .btn-primary   { background:#0a6ed1; color:#fff; }
+    .btn-primary:hover { background:#085caf; }
+    .btn-danger    { background:#bb0000; color:#fff; }
+    .btn-danger:hover  { background:#990000; }
+    .btn-secondary { background:#fff; color:#0a6ed1; border:1px solid #0a6ed1; }
+    table { width:100%; border-collapse:collapse; background:#fff; border-radius:6px; overflow:hidden; box-shadow:0 1px 4px #0002; }
+    th { background:#f0f0f0; padding:10px 12px; text-align:left; font-size:.8rem; font-weight:700; text-transform:uppercase; color:#6a6d70; border-bottom:2px solid #e0e0e0; }
+    td { padding:10px 12px; font-size:.875rem; border-bottom:1px solid #f0f0f0; }
+    tr:hover td { background:#f7f9ff; }
+    .status-active  { color:#107e3e; background:#f1fdf6; border-radius:10px; padding:2px 8px; font-size:.75rem; }
+    .status-deleted { color:#bb0000; background:#fff4f4; border-radius:10px; padding:2px 8px; font-size:.75rem; }
+    .modal-bg { display:none; position:fixed; inset:0; background:#0005; z-index:100; justify-content:center; align-items:center; }
+    .modal-bg.open { display:flex; }
+    .modal { background:#fff; border-radius:8px; padding:28px; width:460px; max-width:95vw; box-shadow:0 4px 24px #0003; }
+    .modal h2 { font-size:1rem; margin-bottom:18px; color:#0a6ed1; }
+    .form-row { display:flex; gap:12px; margin-bottom:12px; }
+    .form-row label { display:flex; flex-direction:column; flex:1; font-size:.8rem; color:#6a6d70; gap:4px; }
+    .form-row input, .form-row select { padding:8px; border:1px solid #c9cdd4; border-radius:4px; font-size:.875rem; }
+    .modal-actions { display:flex; justify-content:flex-end; gap:8px; margin-top:20px; }
+    .msg { padding:10px 14px; border-radius:4px; margin-bottom:12px; font-size:.875rem; display:none; }
+    .msg.success { background:#f1fdf6; color:#107e3e; display:block; }
+    .msg.error   { background:#fff4f4; color:#bb0000; display:block; }
+    #loading { text-align:center; padding:32px; color:#6a6d70; }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>&#128101; Employee Management</h1>
+  <span class="badge">SAP NEO &middot; XSC POC</span>
+</header>
+
+<div class="container">
+  <div id="msg" class="msg"></div>
+
+  <div class="toolbar">
+    <input id="searchInput" type="text" placeholder="Search by name, email or department…" oninput="filterTable()" />
+    <button class="btn-primary" onclick="openModal()">+ New Employee</button>
+    <button class="btn-secondary" onclick="loadEmployees()">&#8635; Refresh</button>
+  </div>
+
+  <table id="empTable">
+    <thead>
+      <tr>
+        <th>ID</th>
+        <th>Full Name</th>
+        <th>Email</th>
+        <th>Department</th>
+        <th>Job Title</th>
+        <th>Salary</th>
+        <th>Status</th>
+        <th>Actions</th>
+      </tr>
+    </thead>
+    <tbody id="empBody">
+      <tr><td colspan="8" id="loading">Loading…</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<!-- Modal -->
+<div class="modal-bg" id="modalBg">
+  <div class="modal">
+    <h2 id="modalTitle">New Employee</h2>
+    <div class="form-row">
+      <label>Employee ID *<input id="f_id" type="text" placeholder="EMP001" /></label>
+      <label>Status<select id="f_status"><option value="ACTIVE">Active</option><option value="INACTIVE">Inactive</option></select></label>
+    </div>
+    <div class="form-row">
+      <label>First Name *<input id="f_first" type="text" /></label>
+      <label>Last Name *<input id="f_last" type="text" /></label>
+    </div>
+    <div class="form-row">
+      <label>Email<input id="f_email" type="email" /></label>
+      <label>Department ID<input id="f_dept" type="text" placeholder="D001" /></label>
+    </div>
+    <div class="form-row">
+      <label>Job Title<input id="f_title" type="text" /></label>
+      <label>Salary<input id="f_salary" type="number" step="0.01" /></label>
+    </div>
+    <div class="form-row">
+      <label>Hire Date<input id="f_hire" type="date" /></label>
+    </div>
+    <div class="modal-actions">
+      <button class="btn-secondary" onclick="closeModal()">Cancel</button>
+      <button class="btn-primary" onclick="saveEmployee()">Save</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  var allEmployees = [];
+
+  function showMsg(text, isError) {
+    var el = document.getElementById("msg");
+    el.textContent = text;
+    el.className   = "msg " + (isError ? "error" : "success");
+    setTimeout(function() { el.className = "msg"; }, 4000);
+  }
+
+  function loadEmployees() {
+    fetch("../xsjs/employees.xsjs")
+      .then(function(r) { return r.json(); })
+      .then(function(d) {
+        if (!d.success) { showMsg(d.message, true); return; }
+        allEmployees = d.data || [];
+        renderTable(allEmployees);
+      })
+      .catch(function(e) { showMsg("Failed to load: " + e.message, true); });
+  }
+
+  function renderTable(rows) {
+    var tbody = document.getElementById("empBody");
+    if (!rows.length) {
+      tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;color:#6a6d70;padding:32px">No records found</td></tr>';
+      return;
+    }
+    tbody.innerHTML = rows.map(function(e) {
+      return '<tr>' +
+        '<td>' + e.EMPLOYEE_ID + '</td>' +
+        '<td>' + e.FULL_NAME  + '</td>' +
+        '<td>' + (e.EMAIL || '—') + '</td>' +
+        '<td>' + (e.DEPARTMENT_NAME || '—') + '</td>' +
+        '<td>' + (e.JOB_TITLE || '—') + '</td>' +
+        '<td>' + (e.SALARY ? Number(e.SALARY).toLocaleString() : '—') + '</td>' +
+        '<td><span class="status-' + (e.STATUS||'').toLowerCase() + '">' + e.STATUS + '</span></td>' +
+        '<td>' +
+          '<button class="btn-secondary" style="margin-right:6px;padding:4px 10px" onclick=\'editEmployee(' + JSON.stringify(e) + ')\'>Edit</button>' +
+          '<button class="btn-danger" style="padding:4px 10px" onclick="deleteEmployee(\'' + e.EMPLOYEE_ID + '\')">Delete</button>' +
+        '</td>' +
+      '</tr>';
+    }).join("");
+  }
+
+  function filterTable() {
+    var q = document.getElementById("searchInput").value.toLowerCase();
+    var filtered = allEmployees.filter(function(e) {
+      return (e.FULL_NAME||"").toLowerCase().includes(q)
+          || (e.EMAIL||"").toLowerCase().includes(q)
+          || (e.DEPARTMENT_NAME||"").toLowerCase().includes(q)
+          || (e.EMPLOYEE_ID||"").toLowerCase().includes(q);
+    });
+    renderTable(filtered);
+  }
+
+  function openModal(data) {
+    document.getElementById("modalTitle").textContent = data ? "Edit Employee" : "New Employee";
+    document.getElementById("f_id").value     = data ? data.EMPLOYEE_ID   : "";
+    document.getElementById("f_id").disabled  = !!data;
+    document.getElementById("f_first").value  = data ? data.FIRST_NAME    : "";
+    document.getElementById("f_last").value   = data ? data.LAST_NAME     : "";
+    document.getElementById("f_email").value  = data ? data.EMAIL         : "";
+    document.getElementById("f_dept").value   = data ? data.DEPARTMENT_ID : "";
+    document.getElementById("f_title").value  = data ? data.JOB_TITLE     : "";
+    document.getElementById("f_salary").value = data ? data.SALARY        : "";
+    document.getElementById("f_hire").value   = data ? data.HIRE_DATE     : "";
+    document.getElementById("f_status").value = data ? data.STATUS        : "ACTIVE";
+    document.getElementById("modalBg").classList.add("open");
+  }
+
+  function closeModal() { document.getElementById("modalBg").classList.remove("open"); }
+
+  function editEmployee(e) { openModal(e); }
+
+  function saveEmployee() {
+    var payload = {
+      EMPLOYEE_ID:   document.getElementById("f_id").value.trim(),
+      FIRST_NAME:    document.getElementById("f_first").value.trim(),
+      LAST_NAME:     document.getElementById("f_last").value.trim(),
+      EMAIL:         document.getElementById("f_email").value.trim(),
+      DEPARTMENT_ID: document.getElementById("f_dept").value.trim(),
+      JOB_TITLE:     document.getElementById("f_title").value.trim(),
+      SALARY:        parseFloat(document.getElementById("f_salary").value) || 0,
+      HIRE_DATE:     document.getElementById("f_hire").value,
+      STATUS:        document.getElementById("f_status").value
+    };
+    if (!payload.EMPLOYEE_ID || !payload.FIRST_NAME || !payload.LAST_NAME) {
+      showMsg("Employee ID, First Name and Last Name are required.", true); return;
+    }
+    fetch("../xsjs/employees.xsjs", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
+    })
+    .then(function(r) { return r.json(); })
+    .then(function(d) {
+      showMsg(d.message, !d.success);
+      if (d.success) { closeModal(); loadEmployees(); }
+    })
+    .catch(function(e) { showMsg("Save failed: " + e.message, true); });
+  }
+
+  function deleteEmployee(id) {
+    if (!confirm("Soft-delete employee " + id + "?")) return;
+    fetch("../xsjs/employees.xsjs?id=" + encodeURIComponent(id), { method: "DELETE" })
+      .then(function(r) { return r.json(); })
+      .then(function(d) {
+        showMsg(d.message, !d.success);
+        if (d.success) loadEmployees();
+      })
+      .catch(function(e) { showMsg("Delete failed: " + e.message, true); });
+  }
+
+  loadEmployees();
+</script>
+</body>
+</html>

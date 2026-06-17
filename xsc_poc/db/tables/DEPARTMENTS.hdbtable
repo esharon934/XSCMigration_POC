@@ -1,0 +1,19 @@
+table.schemaName = "POC_SCHEMA";
+table.tableType = COLUMNSTORE;
+table.description = "Department Master Data";
+
+table.columns = [
+  { name = "DEPARTMENT_ID";   sqlType = NVARCHAR; length = 10;  nullable = false; comment = "Primary Key"; },
+  { name = "DEPARTMENT_NAME"; sqlType = NVARCHAR; length = 100; nullable = false; },
+  { name = "MANAGER_ID";      sqlType = NVARCHAR; length = 10;  nullable = true;  },
+  { name = "LOCATION";        sqlType = NVARCHAR; length = 100; nullable = true;  },
+  { name = "COST_CENTER";     sqlType = NVARCHAR; length = 20;  nullable = true;  },
+  { name = "BUDGET";          sqlType = DECIMAL;  precision = 18; scale = 2; nullable = true; },
+  { name = "STATUS";          sqlType = NVARCHAR; length = 10;  nullable = false; defaultValue = "ACTIVE"; },
+  { name = "CREATED_BY";      sqlType = NVARCHAR; length = 50;  nullable = true;  },
+  { name = "CREATED_AT";      sqlType = TIMESTAMP; nullable = true; },
+  { name = "MODIFIED_BY";     sqlType = NVARCHAR; length = 50;  nullable = true;  },
+  { name = "MODIFIED_AT";     sqlType = TIMESTAMP; nullable = true; }
+];
+
+table.primaryKey.pkcolumns = ["DEPARTMENT_ID"];

@@ -1,0 +1,36 @@
+table.schemaName = "POC_SCHEMA";
+table.tableType = COLUMNSTORE;
+table.description = "Employee Master Data";
+
+table.columns = [
+  { name = "EMPLOYEE_ID";      sqlType = NVARCHAR; length = 10;  nullable = false; comment = "Primary Key"; },
+  { name = "FIRST_NAME";       sqlType = NVARCHAR; length = 50;  nullable = false; },
+  { name = "LAST_NAME";        sqlType = NVARCHAR; length = 50;  nullable = false; },
+  { name = "EMAIL";            sqlType = NVARCHAR; length = 100; nullable = true;  },
+  { name = "DEPARTMENT_ID";    sqlType = NVARCHAR; length = 10;  nullable = true;  },
+  { name = "JOB_TITLE";        sqlType = NVARCHAR; length = 100; nullable = true;  },
+  { name = "SALARY";           sqlType = DECIMAL;  precision = 15; scale = 2; nullable = true; },
+  { name = "HIRE_DATE";        sqlType = DATE;     nullable = true;  },
+  { name = "STATUS";           sqlType = NVARCHAR; length = 10;  nullable = false; defaultValue = "ACTIVE"; },
+  { name = "CREATED_BY";       sqlType = NVARCHAR; length = 50;  nullable = true;  },
+  { name = "CREATED_AT";       sqlType = TIMESTAMP; nullable = true; },
+  { name = "MODIFIED_BY";      sqlType = NVARCHAR; length = 50;  nullable = true;  },
+  { name = "MODIFIED_AT";      sqlType = TIMESTAMP; nullable = true; }
+];
+
+table.primaryKey.pkcolumns = ["EMPLOYEE_ID"];
+
+table.indexes = [
+  {
+    name = "IDX_EMP_DEPT";
+    unique = false;
+    order = ASC;
+    indexColumns = ["DEPARTMENT_ID"];
+  },
+  {
+    name = "IDX_EMP_STATUS";
+    unique = false;
+    order = ASC;
+    indexColumns = ["STATUS"];
+  }
+];

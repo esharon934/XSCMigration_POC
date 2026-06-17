@@ -1,0 +1,25 @@
+table.schemaName = "POC_SCHEMA";
+table.tableType = COLUMNSTORE;
+table.description = "Audit Log Table for tracking DML operations";
+
+table.columns = [
+  { name = "AUDIT_ID";      sqlType = BIGINT;    nullable = false; comment = "Auto-incremented PK via sequence"; },
+  { name = "TABLE_NAME";    sqlType = NVARCHAR;  length = 100; nullable = false; },
+  { name = "OPERATION";     sqlType = NVARCHAR;  length = 10;  nullable = false; comment = "INSERT / UPDATE / DELETE"; },
+  { name = "RECORD_KEY";    sqlType = NVARCHAR;  length = 100; nullable = true;  },
+  { name = "OLD_VALUES";    sqlType = NCLOB;     nullable = true;  },
+  { name = "NEW_VALUES";    sqlType = NCLOB;     nullable = true;  },
+  { name = "CHANGED_BY";   sqlType = NVARCHAR;  length = 50;  nullable = true;  },
+  { name = "CHANGED_AT";   sqlType = TIMESTAMP; nullable = false; }
+];
+
+table.primaryKey.pkcolumns = ["AUDIT_ID"];
+
+table.indexes = [
+  {
+    name = "IDX_AUDIT_TABLE";
+    unique = false;
+    order = ASC;
+    indexColumns = ["TABLE_NAME", "CHANGED_AT"];
+  }
+];

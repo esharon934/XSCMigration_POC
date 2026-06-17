@@ -1,0 +1,113 @@
+PROCEDURE "POC_SCHEMA"."poc.db.procedures::SP_UPSERT_EMPLOYEE"(
+    IN  IV_EMPLOYEE_ID   NVARCHAR(10),
+    IN  IV_FIRST_NAME    NVARCHAR(50),
+    IN  IV_LAST_NAME     NVARCHAR(50),
+    IN  IV_EMAIL         NVARCHAR(100),
+    IN  IV_DEPARTMENT_ID NVARCHAR(10),
+    IN  IV_JOB_TITLE     NVARCHAR(100),
+    IN  IV_SALARY        DECIMAL(15,2),
+    IN  IV_HIRE_DATE     DATE,
+    IN  IV_STATUS        NVARCHAR(10),
+    IN  IV_USER          NVARCHAR(50),
+    OUT OV_RETURN_CODE   INTEGER,
+    OUT OV_MESSAGE       NVARCHAR(200)
+)
+LANGUAGE SQLSCRIPT
+SQL SECURITY INVOKER
+DEFAULT SCHEMA "POC_SCHEMA"
+AS
+BEGIN
+    DECLARE lv_exists    INTEGER := 0;
+    DECLARE lv_old_vals  NCLOB;
+    DECLARE lv_new_vals  NCLOB;
+    DECLARE lv_audit_id  BIGINT;
+    DECLARE lv_operation NVARCHAR(10);
+
+    IF IV_EMPLOYEE_ID IS NULL OR IV_EMPLOYEE_ID = '' THEN
+        OV_RETURN_CODE := -1;
+        OV_MESSAGE     := 'EMPLOYEE_ID cannot be null or empty';
+        RETURN;
+    END IF;
+
+    IF IV_FIRST_NAME IS NULL OR IV_FIRST_NAME = '' THEN
+        OV_RETURN_CODE := -1;
+        OV_MESSAGE     := 'FIRST_NAME cannot be null or empty';
+        RETURN;
+    END IF;
+    
+
+    SELECT COUNT(1) INTO lv_exists
+    FROM "poc.db.tables::EMPLOYEES"
+    WHERE EMPLOYEE_ID = IV_EMPLOYEE_ID;
+
+    lv_new_vals := '{"EMPLOYEE_ID":"' || IV_EMPLOYEE_ID
+        || '","FIRST_NAME":"'    || IFNULL(IV_FIRST_NAME,'')
+        || '","LAST_NAME":"'     || IFNULL(IV_LAST_NAME,'')
+        || '","EMAIL":"'         || IFNULL(IV_EMAIL,'')
+        || '","DEPARTMENT_ID":"' || IFNULL(IV_DEPARTMENT_ID,'')
+        || '","STATUS":"'        || IFNULL(IV_STATUS,'ACTIVE')
+        || '"}';
+
+    IF lv_exists = 0 THEN
+        lv_operation := 'INSERT';
+
+        INSERT INTO "poc.db.tables::EMPLOYEES" (
+            EMPLOYEE_ID, FIRST_NAME, LAST_NAME, EMAIL,
+            DEPARTMENT_ID, JOB_TITLE, SALARY, HIRE_DATE,
+            STATUS, CREATED_BY, CREATED_AT
+        ) VALUES (
+            IV_EMPLOYEE_ID, IV_FIRST_NAME, IV_LAST_NAME, IV_EMAIL,
+            IV_DEPARTMENT_ID, IV_JOB_TITLE, IV_SALARY, IV_HIRE_DATE,
+            IFNULL(IV_STATUS,'ACTIVE'), IV_USER, CURRENT_TIMESTAMP
+        );
+
+        lv_old_vals := NULL;
+        OV_MESSAGE  := 'Employee ' || IV_EMPLOYEE_ID || ' created successfully';
+    ELSE
+        lv_operation := 'UPDATE';
+
+        SELECT '{"FIRST_NAME":"' || FIRST_NAME
+            || '","LAST_NAME":"'     || LAST_NAME
+            || '","EMAIL":"'         || IFNULL(EMAIL,'')
+            || '","STATUS":"'        || STATUS
+            || '"}'
+        INTO lv_old_vals
+        FROM "poc.db.tables::EMPLOYEES"
+        WHERE EMPLOYEE_ID = IV_EMPLOYEE_ID;
+
+        UPDATE "poc.db.tables::EMPLOYEES"
+        SET
+            FIRST_NAME    = IV_FIRST_NAME,
+            LAST_NAME     = IV_LAST_NAME,
+            EMAIL         = IV_EMAIL,
+            DEPARTMENT_ID = IV_DEPARTMENT_ID,
+            JOB_TITLE     = IV_JOB_TITLE,
+            SALARY        = IV_SALARY,
+            HIRE_DATE     = IV_HIRE_DATE,
+            STATUS        = IFNULL(IV_STATUS,'ACTIVE'),
+            MODIFIED_BY   = IV_USER,
+            MODIFIED_AT   = CURRENT_TIMESTAMP
+        WHERE EMPLOYEE_ID = IV_EMPLOYEE_ID;
+
+        OV_MESSAGE := 'Employee ' || IV_EMPLOYEE_ID || ' updated successfully';
+    END IF;
+
+    SELECT "poc.db.sequences::AUDIT_SEQ".NEXTVAL INTO lv_audit_id FROM DUMMY;
+
+    INSERT INTO "poc.db.tables::AUDIT_LOG" (
+        AUDIT_ID, TABLE_NAME, OPERATION,
+        RECORD_KEY, OLD_VALUES, NEW_VALUES,
+        CHANGED_BY, CHANGED_AT
+    ) VALUES (
+        lv_audit_id,
+        'EMPLOYEES',
+        lv_operation,
+        IV_EMPLOYEE_ID,
+        lv_old_vals,
+        lv_new_vals,
+        IV_USER,
+        CURRENT_TIMESTAMP
+    );
+
+    OV_RETURN_CODE := 0;
+END;

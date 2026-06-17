@@ -1,0 +1,23 @@
+service namespace "poc.xsodata" {
+
+  "poc.db.tables::EMPLOYEES"
+    as "Employees"
+    navigates ("EmployeeToDepartment" as "Department");
+
+  "poc.db.tables::DEPARTMENTS"
+    as "Departments";
+
+  "POC_SCHEMA"."poc.db.views::VW_ACTIVE_EMPLOYEES"
+    as "ActiveEmployees"
+    keys ("EMPLOYEE_ID")
+    create forbidden
+    update forbidden
+    delete forbidden;
+
+  association "EmployeeToDepartment"
+    principal "Employees"("DEPARTMENT_ID")
+    multiplicity "1"
+    dependent "Departments"("DEPARTMENT_ID")
+    multiplicity "1";
+
+}
